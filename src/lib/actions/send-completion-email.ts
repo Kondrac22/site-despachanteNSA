@@ -2,7 +2,6 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { VENDEDOR_READ_ONLY_ERROR } from "@/lib/constants/roles";
 import {
   escapeHtml,
   sendEmail,
@@ -39,10 +38,6 @@ export async function sendCompletionEmail(
   if (!profile || !profile.active) {
     return { success: false, error: "Sessão inválida." };
   }
-  if (profile.role === "vendedor") {
-    return { success: false, error: VENDEDOR_READ_ONLY_ERROR };
-  }
-
   const { data: serviceRequest } = await supabase
     .from("service_requests")
     .select(
@@ -57,13 +52,7 @@ export async function sendCompletionEmail(
     return { success: false, error: "Serviço não encontrado." };
   }
 
-  // Mesma regra da mudança de status: admin ou quem criou o serviço.
-  if (profile.role !== "admin" && serviceRequest.created_by !== profile.id) {
-    return {
-      success: false,
-      error: "Você não tem permissão para enviar e-mail deste serviço.",
-    };
-  }
+  // Mesma regra do anexo: qualquer usuário que enxerga o serviço.
   if (serviceRequest.status !== "FINALIZADO") {
     return { success: false, error: "O serviço ainda não foi finalizado." };
   }

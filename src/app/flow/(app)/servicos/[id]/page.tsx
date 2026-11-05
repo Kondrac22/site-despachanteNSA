@@ -80,9 +80,10 @@ export default async function ServiceDetailPage({
     !isReadOnly &&
     (isAdmin || (serviceRequest as any).profiles?.id === user.id);
   const canToggleUrgent = isOpen && canManage;
-  const canAttachConclusion =
-    serviceRequest.status === "FINALIZADO" && canManage;
-  const canAttachRequest = isOpen && canManage;
+  // Mudar status e anexar documentos: qualquer usuário que enxerga o
+  // serviço (inclusive vendedor). Finalizar continua só com admin.
+  const canAttachConclusion = serviceRequest.status === "FINALIZADO";
+  const canAttachRequest = isOpen;
   // Quem pode anexar também pode apagar, só em serviço aberto.
   const canDeleteFiles = isOpen && canManage;
   const conclusionFiles = files.filter((f: any) => f.category === "CONCLUSAO");
@@ -306,29 +307,27 @@ export default async function ServiceDetailPage({
           </Card>
         )}
 
-      {!isReadOnly && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Ações</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <StatusActions
-              serviceRequestId={serviceRequest.id}
-              status={serviceRequest.status as ServiceStatus}
-              plate={serviceRequest.plate}
-              isAdmin={isAdmin}
-            />
-            {canToggleUrgent && (
-              <div className="border-t pt-4">
-                <UrgentToggle
-                  serviceRequestId={serviceRequest.id}
-                  isUrgent={isUrgent}
-                />
-              </div>
-            )}
-          </CardContent>
-        </Card>
-      )}
+      <Card>
+        <CardHeader>
+          <CardTitle>Ações</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <StatusActions
+            serviceRequestId={serviceRequest.id}
+            status={serviceRequest.status as ServiceStatus}
+            plate={serviceRequest.plate}
+            isAdmin={isAdmin}
+          />
+          {canToggleUrgent && (
+            <div className="border-t pt-4">
+              <UrgentToggle
+                serviceRequestId={serviceRequest.id}
+                isUrgent={isUrgent}
+              />
+            </div>
+          )}
+        </CardContent>
+      </Card>
 
       {serviceRequest.notes && (
         <Card>

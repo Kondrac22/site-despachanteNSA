@@ -7,10 +7,6 @@ import {
   MAX_FILE_SIZE_BYTES,
   fileExtension,
 } from "@/lib/constants/files";
-import {
-  VENDEDOR_READ_ONLY_ERROR,
-  VENDEDOR_UPLOAD_WINDOW_MINUTES,
-} from "@/lib/constants/roles";
 
 export type FileCategory = "SOLICITACAO" | "CONCLUSAO";
 
@@ -60,25 +56,8 @@ export async function registerServiceFiles(
     return { success: false, error: "Serviço não encontrado." };
   }
 
-  // Mesma regra da mudança de status: admin ou quem criou o serviço.
-  if (profile.role !== "admin" && serviceRequest.created_by !== profile.id) {
-    return {
-      success: false,
-      error: "Você não tem permissão para anexar documentos neste serviço.",
-    };
-  }
-
-  // Vendedor só anexa os documentos da própria solicitação, no envio
-  // feito logo depois de criá-la (o banco confere a mesma janela).
-  if (profile.role === "vendedor") {
-    const ageMs = Date.now() - new Date(serviceRequest.created_at).getTime();
-    if (
-      category !== "SOLICITACAO" ||
-      ageMs > VENDEDOR_UPLOAD_WINDOW_MINUTES * 60 * 1000
-    ) {
-      return { success: false, error: VENDEDOR_READ_ONLY_ERROR };
-    }
-  }
+  // Mesma regra da mudança de status: qualquer usuário (inclusive
+  // vendedor) anexa em um serviço que ele enxerga.
 
   // Documentos da solicitação: enquanto o serviço está em aberto.
   // Documentos de conclusão (ex: CRLV emitido): só depois de finalizado.

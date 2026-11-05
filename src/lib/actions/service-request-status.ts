@@ -47,10 +47,10 @@ export async function changeServiceStatus(
   const supabase = await createClient();
   const profile = await getAuthedProfile(supabase);
   if (!profile) return { success: false, error: "Sessão inválida." };
-  if (profile.role === "vendedor") {
-    return { success: false, error: VENDEDOR_READ_ONLY_ERROR };
-  }
 
+  // Qualquer usuário (inclusive vendedor) muda o status de um serviço que
+  // ele enxerga — a leitura já passa pela regra de visibilidade do banco
+  // (admin, quem criou ou unidade do usuário).
   const { data: serviceRequest } = await supabase
     .from("service_requests")
     .select("id, plate, status, created_by, service_types ( name )")
@@ -61,16 +61,7 @@ export async function changeServiceStatus(
     return { success: false, error: "Serviço não encontrado." };
   }
 
-  // Checagem explícita de permissão — antes disso dependíamos só do
-  // banco recusar silenciosamente, o que podia mostrar "sucesso" sem
-  // nada ter realmente mudado.
   const isAdmin = profile.role === "admin";
-  if (!isAdmin && serviceRequest.created_by !== profile.id) {
-    return {
-      success: false,
-      error: "Você não tem permissão para alterar este serviço.",
-    };
-  }
 
   // Só administrador finaliza serviço (o banco também confere isso, ver
   // supabase/finalizar-somente-admin.sql).
@@ -167,7 +158,7 @@ export async function changeServiceStatus(
   const finishedAt =
     newStatus === "FINALIZADO" ? new Date().toISOString() : null;
 
-  const { error: updateError } = await supabase
+  const { data: updatedRows, error: updateError } = await supabase
     .from("service_requests")
     .update({
       status: newStatus,
@@ -175,12 +166,17 @@ export async function changeServiceStatus(
       finished_at: finishedAt,
       stopped_reason: reason,
     })
-    .eq("id", serviceRequestId);
+    .eq("id", serviceRequestId)
+    .select("id");
 
   // Antes o resultado não era conferido e a tela mostrava "Status
-  // atualizado" mesmo quando o banco recusava a mudança.
-  if (updateError) {
-    console.error("changeServiceStatus update error:", updateError.message);
+  // atualizado" mesmo quando o banco recusava a mudança. Uma recusa da
+  // regra de acesso não dá erro, só não altera nenhuma linha.
+  if (updateError || !updatedRows?.length) {
+    console.error(
+      "changeServiceStatus update error:",
+      updateError?.message ?? "nenhuma linha alterada"
+    );
     return {
       success: false,
       error: "Não foi possível alterar o status. Tente novamente.",
