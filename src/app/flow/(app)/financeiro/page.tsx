@@ -189,14 +189,13 @@ export default async function FinanceiroPage({
               <th className="p-3">Unidade</th>
               <th className="p-3">Finalizado em</th>
               <th className="p-3 text-right">Valor</th>
-              <th className="p-3"></th>
             </tr>
           </thead>
           <tbody>
             {rows.length === 0 && (
               <tr>
                 <td
-                  colSpan={7}
+                  colSpan={6}
                   className="p-6 text-center text-muted-foreground"
                 >
                   Nenhum serviço finalizado em {periodLabel}
@@ -206,7 +205,14 @@ export default async function FinanceiroPage({
             )}
             {rows.map((row) => (
               <tr key={row.id} className="border-b last:border-0">
-                <td className="p-3 font-mono text-xs">{row.protocol ?? "—"}</td>
+                <td className="p-3 font-mono text-xs">
+                  <Link
+                    href={`/flow/servicos/${row.id}`}
+                    className="font-medium text-primary hover:underline"
+                  >
+                    {row.protocol ?? "—"}
+                  </Link>
+                </td>
                 <td className="p-3 font-medium">{row.plate}</td>
                 <td className="p-3">{row.serviceTypeName ?? "—"}</td>
                 <td className="p-3">{row.unitName ?? "—"}</td>
@@ -215,14 +221,6 @@ export default async function FinanceiroPage({
                   {row.chargedAmount == null
                     ? "—"
                     : formatCurrency(row.chargedAmount)}
-                </td>
-                <td className="p-3">
-                  <Link
-                    href={`/flow/servicos/${row.id}`}
-                    className="font-medium text-primary hover:underline"
-                  >
-                    Ver
-                  </Link>
                 </td>
               </tr>
             ))}
