@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import {
   escapeHtml,
   sendEmail,
@@ -17,7 +18,8 @@ export type SendCompletionEmailResult =
 // mas continuam disponíveis na página do serviço.
 const MAX_ATTACHMENTS_BYTES = 28 * 1024 * 1024;
 
-// Avisa o solicitante que o serviço foi concluído, com os documentos de
+// Avisa o solicitante (e o vendedor, se foi escolhido na solicitação)
+// que o serviço foi concluído, com os documentos de
 // conclusão anexados. É chamado pelo navegador depois de finalizar e de
 // enviar os anexos (os arquivos vão direto pro Storage, então só dá para
 // mandar o e-mail quando o upload termina).
@@ -41,7 +43,7 @@ export async function sendCompletionEmail(
   const { data: serviceRequest } = await supabase
     .from("service_requests")
     .select(
-      `id, plate, protocol, status, finished_at, created_by,
+      `id, plate, protocol, status, finished_at, created_by, seller_id,
        service_types ( name ),
        profiles!service_requests_created_by_fkey ( name, email )`
     )
@@ -64,6 +66,36 @@ export async function sendCompletionEmail(
   if (!requester?.email) {
     return { success: false, error: "O solicitante não tem e-mail cadastrado." };
   }
+
+  // Vendedor escolhido na solicitação (ex: ATPV) recebe uma cópia. O
+  // perfil é lido pelo cliente admin porque quem anexa a conclusão pode
+  // não ter acesso aos perfis dos outros.
+  let seller: { name: string; email: string } | null = null;
+  const sellerId = (serviceRequest as any).seller_id as string | null;
+  if (sellerId) {
+    try {
+      const { data: sellerProfile } = await createAdminClient()
+        .from("profiles")
+        .select("name, email, active")
+        .eq("id", sellerId)
+        .single();
+      if (
+        sellerProfile?.active &&
+        sellerProfile.email &&
+        sellerProfile.email.toLowerCase() !== requester.email.toLowerCase()
+      ) {
+        seller = { name: sellerProfile.name, email: sellerProfile.email };
+      }
+    } catch (e: any) {
+      // Sem a cópia do vendedor, o solicitante ainda recebe.
+      console.error("sendCompletionEmail seller error:", e?.message);
+    }
+  }
+  const recipients = [requester.email, ...(seller ? [seller.email] : [])];
+  const recipientsText = recipients.join(", ");
+  const greetingNames = seller
+    ? `${escapeHtml(requester.name)} e ${escapeHtml(seller.name)}`
+    : escapeHtml(requester.name);
 
   const serviceName: string =
     (serviceRequest as any).service_types?.name ?? "Serviço";
@@ -111,7 +143,7 @@ export async function sendCompletionEmail(
 
   const html = `
     <div style="font-family: Arial, sans-serif; font-size: 15px; color: #222; line-height: 1.5;">
-      <p>Olá, ${escapeHtml(requester.name)}!</p>
+      <p>Olá, ${greetingNames}!</p>
       <p>
         O serviço <strong>${escapeHtml(serviceName)}</strong> da placa
         <strong>${escapeHtml(serviceRequest.plate)}</strong>${protocolText}
@@ -138,7 +170,7 @@ export async function sendCompletionEmail(
   const subject = `Serviço concluído: ${serviceName} — placa ${serviceRequest.plate}`;
 
   const result = await sendEmail({
-    to: requester.email,
+    to: recipients,
     subject,
     html,
     attachments,
@@ -149,16 +181,16 @@ export async function sendCompletionEmail(
     user_id: profile.id,
     action: result.success ? "EMAIL_ENVIADO" : "EMAIL_FALHOU",
     description: result.success
-      ? `Aviso de conclusão para ${requester.email}` +
+      ? `Aviso de conclusão para ${recipientsText}` +
         (attachments.length > 0 ? ` · ${attachments.length} anexo(s)` : "")
-      : `Aviso de conclusão para ${requester.email}: ${result.error}`,
+      : `Aviso de conclusão para ${recipientsText}: ${result.error}`,
   });
   revalidatePath(`/flow/servicos/${serviceRequestId}`);
 
   if (!result.success) return result;
   return {
     success: true,
-    to: requester.email,
+    to: recipientsText,
     attachmentCount: attachments.length,
     skipped,
   };

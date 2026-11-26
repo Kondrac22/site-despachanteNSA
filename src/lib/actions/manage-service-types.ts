@@ -70,10 +70,15 @@ export async function createServiceType(
     String(formData.get("documentChecklist") ?? "")
   );
 
+  const asksSeller = formData.get("asksSeller") === "1";
+
   const supabase = await createClient();
-  const { error } = await supabase
-    .from("service_types")
-    .insert({ name, price, document_checklist: documentChecklist });
+  const { error } = await supabase.from("service_types").insert({
+    name,
+    price,
+    document_checklist: documentChecklist,
+    asks_seller: asksSeller,
+  });
 
   if (error) {
     return {
@@ -93,6 +98,7 @@ export async function updateServiceType(
     active?: boolean;
     price?: string;
     documentChecklist?: string;
+    asksSeller?: boolean;
   }
 ): Promise<ActionResult> {
   const admin = await requireAdmin();
@@ -120,6 +126,7 @@ export async function updateServiceType(
     }
     update.price = price;
   }
+  if (changes.asksSeller !== undefined) update.asks_seller = changes.asksSeller;
   if (changes.documentChecklist !== undefined) {
     update.document_checklist = parseChecklist(changes.documentChecklist);
   }

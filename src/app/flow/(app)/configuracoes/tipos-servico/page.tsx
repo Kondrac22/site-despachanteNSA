@@ -22,7 +22,7 @@ export default async function TiposServicoPage() {
 
   const { data: types } = await supabase
     .from("service_types")
-    .select("id, name, active, price, document_checklist")
+    .select("id, name, active, price, document_checklist, asks_seller")
     .order("active", { ascending: false })
     .order("name");
 
@@ -40,6 +40,7 @@ export default async function TiposServicoPage() {
           ...t,
           price: Number(t.price ?? 0),
           document_checklist: t.document_checklist ?? [],
+          asks_seller: Boolean(t.asks_seller),
         }))}
       />
     </div>

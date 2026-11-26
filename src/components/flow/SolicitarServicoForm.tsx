@@ -38,7 +38,18 @@ import { splitChecklist } from "@/lib/constants/documents";
 // Chave dos arquivos que não são de nenhum item do checklist.
 const OTHER_FILES = "__outros__";
 
-type ServiceType = { id: string; name: string; document_checklist: string[] };
+type ServiceType = {
+  id: string;
+  name: string;
+  document_checklist: string[];
+  // Mostra o campo "Vendedor" (ex: ATPV).
+  asks_seller: boolean;
+};
+
+type Seller = { id: string; name: string; unitIds: string[] };
+
+// Valor do select quando nenhum vendedor é escolhido.
+const NO_SELLER = "__nenhum__";
 
 type Unit = { id: string; name: string };
 
@@ -49,6 +60,9 @@ type SolicitarServicoFormProps = {
   // Unidades habilitadas pro usuário; com mais de uma, ele escolhe.
   units: Unit[];
   defaultUnitId?: string;
+  // Vendedores ativos; o escolhido recebe o e-mail de conclusão.
+  sellers: Seller[];
+  currentUserId?: string;
 };
 
 export default function SolicitarServicoForm({
@@ -57,6 +71,8 @@ export default function SolicitarServicoForm({
   todayIso,
   units,
   defaultUnitId,
+  sellers,
+  currentUserId,
 }: SolicitarServicoFormProps) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
@@ -67,8 +83,26 @@ export default function SolicitarServicoForm({
   const [showMissingDialog, setShowMissingDialog] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
 
-  const checklist =
-    serviceTypes.find((t) => t.id === serviceTypeId)?.document_checklist ?? [];
+  const initialUnitId =
+    units.length === 1
+      ? units[0].id
+      : units.some((u) => u.id === defaultUnitId)
+        ? defaultUnitId ?? ""
+        : "";
+  const [unitId, setUnitId] = useState(initialUnitId);
+  // Se quem está solicitando é vendedor, já vem selecionado.
+  const [sellerId, setSellerId] = useState(
+    sellers.some((s) => s.id === currentUserId) ? currentUserId! : NO_SELLER
+  );
+
+  const selectedType = serviceTypes.find((t) => t.id === serviceTypeId);
+  const asksSeller = selectedType?.asks_seller ?? false;
+  // Só os vendedores da unidade escolhida (antes de escolher, todos).
+  const unitSellers = unitId
+    ? sellers.filter((s) => s.unitIds.includes(unitId))
+    : sellers;
+
+  const checklist = selectedType?.document_checklist ?? [];
   // Todo documento precisa de anexo. Os opcionais (contrato social,
   // procuração, CNH/RG) não geram pendência se ficarem sem arquivo.
   const { required, optional } = splitChecklist(checklist);
@@ -81,6 +115,14 @@ export default function SolicitarServicoForm({
     setFilesByItem((prev): Record<string, File[]> =>
       prev[OTHER_FILES] ? { [OTHER_FILES]: prev[OTHER_FILES] } : {}
     );
+  }
+
+  function handleUnitChange(value: string) {
+    setUnitId(value);
+    // O vendedor escolhido precisa ser da nova unidade.
+    if (!sellers.some((s) => s.id === sellerId && s.unitIds.includes(value))) {
+      setSellerId(NO_SELLER);
+    }
   }
 
   function addFiles(item: string, list: FileList | null) {
@@ -234,11 +276,8 @@ export default function SolicitarServicoForm({
                 <Select
                   name="unitId"
                   required
-                  defaultValue={
-                    units.some((u) => u.id === defaultUnitId)
-                      ? defaultUnitId
-                      : undefined
-                  }
+                  value={unitId}
+                  onValueChange={handleUnitChange}
                 >
                   <SelectTrigger id="unitId" className="w-full">
                     <SelectValue placeholder="Selecione..." />
@@ -275,6 +314,40 @@ export default function SolicitarServicoForm({
               </SelectContent>
             </Select>
           </div>
+
+          {asksSeller && (
+            <div className="space-y-2">
+              <Label htmlFor="sellerId">Vendedor</Label>
+              {/* O select manda NO_SELLER quando ninguém é escolhido; o
+                  servidor trata como "sem vendedor". */}
+              <Select
+                name="sellerId"
+                value={
+                  unitSellers.some((s) => s.id === sellerId)
+                    ? sellerId
+                    : NO_SELLER
+                }
+                onValueChange={setSellerId}
+              >
+                <SelectTrigger id="sellerId" className="w-full">
+                  <SelectValue placeholder="Selecione..." />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={NO_SELLER}>Nenhum</SelectItem>
+                  {unitSellers.map((seller) => (
+                    <SelectItem key={seller.id} value={seller.id}>
+                      {seller.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-muted-foreground">
+                {unitSellers.length === 0
+                  ? "Nenhum vendedor cadastrado nesta unidade."
+                  : "O vendedor também recebe o e-mail quando o serviço for finalizado."}
+              </p>
+            </div>
+          )}
 
           {serviceTypeId && (
             <fieldset className="space-y-3">

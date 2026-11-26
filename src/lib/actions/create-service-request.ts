@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { isValidPlate, normalizePlate } from "@/lib/validation/plate";
 import type { ServiceStatus } from "@/lib/constants/service-status";
 import { isOptionalDocument } from "@/lib/constants/documents";
@@ -84,13 +85,47 @@ export async function createServiceRequest(
 
   const { data: serviceType } = await supabase
     .from("service_types")
-    .select("id, document_checklist")
+    .select("id, document_checklist, asks_seller")
     .eq("id", serviceTypeId)
     .eq("active", true)
     .single();
 
   if (!serviceType) {
     return { success: false, error: "Tipo de serviço inválido." };
+  }
+
+  // Vendedor (só nos tipos que pedem, ex: ATPV). Opcional; quando vem,
+  // precisa ser um vendedor ativo da unidade do serviço. A conferência
+  // usa o cliente admin porque usuários comuns não leem outros perfis.
+  const rawSellerId = String(formData.get("sellerId") ?? "");
+  let seller: { id: string; name: string } | null = null;
+  if (serviceType.asks_seller && rawSellerId && rawSellerId !== "__nenhum__") {
+    try {
+      const adminClient = createAdminClient();
+      const { data: sellerProfile } = await adminClient
+        .from("profiles")
+        .select("id, name, role, active, profile_units ( unit_id )")
+        .eq("id", rawSellerId)
+        .single();
+      const sellerUnitIds = (
+        (sellerProfile?.profile_units ?? []) as { unit_id: string }[]
+      ).map((pu) => pu.unit_id);
+      if (
+        !sellerProfile ||
+        sellerProfile.role !== "vendedor" ||
+        !sellerProfile.active ||
+        !sellerUnitIds.includes(unitId)
+      ) {
+        return { success: false, error: "Vendedor inválido para esta unidade." };
+      }
+      seller = { id: sellerProfile.id, name: sellerProfile.name };
+    } catch (e: any) {
+      console.error("createServiceRequest seller error:", e?.message);
+      return {
+        success: false,
+        error: "Não foi possível conferir o vendedor. Tente novamente.",
+      };
+    }
   }
 
   // Confirmação manual do usuário (não verifica os arquivos anexados).
@@ -161,6 +196,7 @@ export async function createServiceRequest(
       stopped_reason: missingReason,
       notes: notes || null,
       is_urgent: isUrgent,
+      seller_id: seller?.id ?? null,
     })
     .select("id")
     .single();
@@ -180,6 +216,7 @@ export async function createServiceRequest(
     description: [
       `Protocolo ${protocol}`,
       isUrgent ? "Marcado como urgente" : null,
+      seller ? `Vendedor: ${seller.name}` : null,
       checklist.length > 0 && missingItems.length === 0
         ? `Checklist de documentos confirmado (${checklist.length} itens)`
         : null,

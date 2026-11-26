@@ -7,7 +7,8 @@ export type EmailAttachment = {
 };
 
 type SendEmailParams = {
-  to: string;
+  // Um ou mais destinatários.
+  to: string | string[];
   subject: string;
   html: string;
   attachments?: EmailAttachment[];
@@ -37,7 +38,13 @@ export async function sendEmail({
         Authorization: `Bearer ${apiKey}`,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ from, to: [to], subject, html, attachments }),
+      body: JSON.stringify({
+        from,
+        to: Array.isArray(to) ? to : [to],
+        subject,
+        html,
+        attachments,
+      }),
     });
 
     if (!response.ok) {

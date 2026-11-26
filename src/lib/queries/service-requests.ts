@@ -85,6 +85,7 @@ export async function getServiceRequestDetail(id: string) {
        stopped_reason, charged_amount, is_urgent,
        service_types ( id, name ),
        profiles!service_requests_created_by_fkey ( id, name ),
+       seller:profiles!service_requests_seller_id_fkey ( id, name ),
        units ( id, name )`
     )
     .eq("id", id)

@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import SolicitarServicoForm from "@/components/flow/SolicitarServicoForm";
 
 export default async function SolicitarServicoPage() {
@@ -12,7 +13,7 @@ export default async function SolicitarServicoPage() {
     await Promise.all([
     supabase
       .from("service_types")
-      .select("id, name, document_checklist")
+      .select("id, name, document_checklist, asks_seller")
       .eq("active", true)
       .order("name"),
     user
@@ -49,6 +50,30 @@ export default async function SolicitarServicoPage() {
       .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
   }
 
+  // Vendedores ativos, para o campo "Vendedor" dos tipos que pedem
+  // (ex: ATPV). A lista vem pelo cliente admin porque usuários comuns não
+  // enxergam os perfis dos outros; só vão para o navegador id, nome e
+  // unidades (o e-mail fica no servidor).
+  let sellers: { id: string; name: string; unitIds: string[] }[] = [];
+  try {
+    const adminClient = createAdminClient();
+    const { data: sellerRows } = await adminClient
+      .from("profiles")
+      .select("id, name, profile_units ( unit_id )")
+      .eq("role", "vendedor")
+      .eq("active", true)
+      .order("name");
+    sellers = (sellerRows ?? []).map((row: any) => ({
+      id: row.id as string,
+      name: row.name as string,
+      unitIds: ((row.profile_units ?? []) as { unit_id: string }[]).map(
+        (pu) => pu.unit_id
+      ),
+    }));
+  } catch (e) {
+    console.error("SolicitarServicoPage sellers error:", e);
+  }
+
   const today = new Date().toISOString().slice(0, 10);
 
   return (
@@ -57,7 +82,10 @@ export default async function SolicitarServicoPage() {
         serviceTypes={(serviceTypes ?? []).map((t) => ({
           ...t,
           document_checklist: t.document_checklist ?? [],
+          asks_seller: Boolean(t.asks_seller),
         }))}
+        sellers={sellers}
+        currentUserId={user?.id}
         isAdmin={isAdmin}
         todayIso={today}
         units={units}

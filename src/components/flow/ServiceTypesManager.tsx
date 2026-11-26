@@ -26,6 +26,7 @@ type ServiceType = {
   active: boolean;
   price: number;
   document_checklist: string[];
+  asks_seller: boolean;
 };
 
 function formatCurrency(value: number) {
@@ -82,6 +83,26 @@ function ServiceTypeFields({ type }: { type?: ServiceType }) {
           marcar todos os itens antes de enviar.
         </p>
       </div>
+      <label
+        htmlFor={`${prefix}-asks-seller`}
+        className="flex items-start gap-2 text-sm"
+      >
+        <input
+          id={`${prefix}-asks-seller`}
+          type="checkbox"
+          name="asksSeller"
+          value="1"
+          defaultChecked={type?.asks_seller ?? false}
+          className="mt-0.5 h-4 w-4"
+        />
+        <span>
+          Pedir vendedor na solicitação
+          <span className="block text-xs text-muted-foreground">
+            O vendedor escolhido também recebe o e-mail de conclusão (ex:
+            ATPV).
+          </span>
+        </span>
+      </label>
     </>
   );
 }
@@ -144,6 +165,7 @@ export default function ServiceTypesManager({
       name: String(formData.get("name") ?? ""),
       price: String(formData.get("price") ?? ""),
       documentChecklist: String(formData.get("documentChecklist") ?? ""),
+      asksSeller: formData.get("asksSeller") === "1",
     });
     setSaving(false);
     if (!result.success) {
