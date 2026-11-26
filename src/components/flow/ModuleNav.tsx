@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Menu, LogOut } from "lucide-react";
+import { Menu, LogOut, Settings } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { createClient } from "@/lib/supabase/client";
@@ -36,10 +36,19 @@ export default function ModuleNav({
     ...(canSeeFinancial
       ? [{ href: "/flow/financeiro", label: "Financeiro" }]
       : []),
-    ...(isAdmin
-      ? [{ href: "/flow/configuracoes", label: "Configurações" }]
-      : []),
   ];
+  const settingsLink = { href: "/flow/configuracoes", label: "Configurações" };
+  // No celular, Configurações entra na lista do menu lateral.
+  const mobileLinks = isAdmin ? [...navLinks, settingsLink] : navLinks;
+
+  function buttonClass(href: string) {
+    return cn(
+      "rounded-lg border text-sm font-medium transition-colors",
+      isActive(href)
+        ? "border-blue-600 bg-blue-600 text-white shadow-sm"
+        : "border-slate-200 bg-slate-100 text-slate-700 hover:bg-slate-200"
+    );
+  }
 
   // Também marca o item como ativo nas subpáginas (ex: as abas de
   // Configurações). O Painel ("/flow") só quando é exatamente ele.
@@ -65,21 +74,34 @@ export default function ModuleNav({
           Prestação de Serviços
         </Link>
 
-        <nav className="hidden md:flex flex-wrap items-center gap-2">
+        {/* Tudo numa linha só; Configurações vira um botão de
+            engrenagem ao lado do último item. */}
+        <nav className="hidden md:flex items-center gap-2">
           {navLinks.map((link) => (
             <Link
               key={link.href}
               href={link.href}
               className={cn(
-                "rounded-lg border px-3.5 py-1.5 text-sm font-medium transition-colors",
-                isActive(link.href)
-                  ? "border-blue-600 bg-blue-600 text-white shadow-sm"
-                  : "border-slate-200 bg-slate-100 text-slate-700 hover:bg-slate-200"
+                buttonClass(link.href),
+                "whitespace-nowrap px-3.5 py-1.5"
               )}
             >
               {link.label}
             </Link>
           ))}
+          {isAdmin && (
+            <Link
+              href={settingsLink.href}
+              title={settingsLink.label}
+              className={cn(
+                buttonClass(settingsLink.href),
+                "flex h-[34px] w-[34px] shrink-0 items-center justify-center"
+              )}
+            >
+              <Settings className="h-4 w-4" />
+              <span className="sr-only">{settingsLink.label}</span>
+            </Link>
+          )}
         </nav>
 
         <div className="flex items-center gap-2 md:gap-4">
@@ -102,7 +124,7 @@ export default function ModuleNav({
             </SheetTrigger>
             <SheetContent side="right">
               <nav className="flex flex-col space-y-4 mt-8">
-                {navLinks.map((link) => (
+                {mobileLinks.map((link) => (
                   <Link
                     key={link.href}
                     href={link.href}
