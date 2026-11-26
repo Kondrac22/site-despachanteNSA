@@ -23,7 +23,8 @@ async function requireAdmin() {
 }
 
 export async function deleteServiceRequest(
-  serviceRequestId: string
+  serviceRequestId: string,
+  reason: string
 ): Promise<ActionResult> {
   const admin = await requireAdmin();
   if (!admin) {
@@ -31,6 +32,12 @@ export async function deleteServiceRequest(
       success: false,
       error: "Apenas administradores podem excluir serviços.",
     };
+  }
+
+  // O serviço some, mas o motivo fica no evento de exclusão do Histórico.
+  const trimmedReason = String(reason ?? "").trim().slice(0, 1000);
+  if (trimmedReason.length < 3) {
+    return { success: false, error: "Informe o motivo da exclusão." };
   }
 
   const supabase = await createClient();
@@ -94,7 +101,7 @@ export async function deleteServiceRequest(
     user_id: admin.id,
     action: "EXCLUIDO",
     old_value: serviceRequest.status,
-    description: `Protocolo ${serviceRequest.protocol ?? "sem protocolo"} — Placa ${serviceRequest.plate}`,
+    description: `Protocolo ${serviceRequest.protocol ?? "sem protocolo"} — Placa ${serviceRequest.plate} · Motivo: ${trimmedReason}`,
   });
 
   // Rastro extra e independente (não aparece na tela, mas fica guardado).
