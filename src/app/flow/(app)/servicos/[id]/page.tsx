@@ -272,14 +272,25 @@ export default async function ServiceDetailPage({
               </p>
             </div>
           )}
-          {isAdmin && serviceRequest.charged_amount != null && (
-            <div>
-              <p className="text-xs text-muted-foreground">Valor cobrado</p>
-              <p className="font-medium">
-                {formatCurrency(Number(serviceRequest.charged_amount))}
-              </p>
-            </div>
-          )}
+          {isAdmin && (() => {
+            // Finalizado: valor gravado. Antes disso: valor previsto
+            // (valor fixo da unidade, senão preço do tipo de serviço).
+            const sr = serviceRequest as any;
+            const finalAmount = sr.charged_amount;
+            const expected = sr.units?.fixed_price ?? sr.service_types?.price;
+            const amount = finalAmount ?? expected;
+            if (amount == null) return null;
+            return (
+              <div>
+                <p className="text-xs text-muted-foreground">
+                  {finalAmount != null ? "Valor cobrado" : "Valor previsto"}
+                </p>
+                <p className="font-medium">
+                  {formatCurrency(Number(amount))}
+                </p>
+              </div>
+            );
+          })()}
         </CardContent>
       </Card>
 

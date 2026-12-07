@@ -83,10 +83,10 @@ export async function getServiceRequestDetail(id: string) {
     .select(
       `id, plate, protocol, status, notes, requested_at, finished_at, created_at,
        stopped_reason, charged_amount, is_urgent,
-       service_types ( id, name ),
+       service_types ( id, name, price ),
        profiles!service_requests_created_by_fkey ( id, name ),
        seller:profiles!service_requests_seller_id_fkey ( id, name ),
-       units ( id, name )`
+       units ( id, name, fixed_price )`
     )
     .eq("id", id)
     .single();

@@ -37,6 +37,13 @@ export async function createUnit(formData: FormData): Promise<ActionResult> {
 
   const name = String(formData.get("name") ?? "").trim();
   const code = normalizeCode(String(formData.get("code") ?? ""));
+  const rawFixed = String(formData.get("fixedPrice") ?? "")
+    .trim()
+    .replace(",", ".");
+  const fixedPrice = rawFixed === "" ? null : Number(rawFixed);
+  if (fixedPrice !== null && (!Number.isFinite(fixedPrice) || fixedPrice < 0)) {
+    return { success: false, error: "Valor fixo inválido." };
+  }
 
   if (!name) return { success: false, error: "Informe o nome da unidade." };
   if (!code || code.length < 2 || code.length > 6) {
@@ -47,7 +54,7 @@ export async function createUnit(formData: FormData): Promise<ActionResult> {
   }
 
   const supabase = await createClient();
-  const { error } = await supabase.from("units").insert({ name, code });
+  const { error } = await supabase.from("units").insert({ name, code, fixed_price: fixedPrice });
 
   if (error) {
     if (error.code === "23505") {
@@ -62,7 +69,13 @@ export async function createUnit(formData: FormData): Promise<ActionResult> {
 
 export async function updateUnit(
   id: string,
-  changes: { name?: string; code?: string; active?: boolean }
+  changes: {
+    name?: string;
+    code?: string;
+    active?: boolean;
+    // null = sem valor fixo (usa o preço do tipo de serviço)
+    fixedPrice?: number | null;
+  }
 ): Promise<ActionResult> {
   const admin = await requireAdmin();
   if (!admin) {
@@ -86,6 +99,15 @@ export async function updateUnit(
     update.code = code;
   }
   if (changes.active !== undefined) update.active = changes.active;
+  if (changes.fixedPrice !== undefined) {
+    if (
+      changes.fixedPrice !== null &&
+      (!Number.isFinite(changes.fixedPrice) || changes.fixedPrice < 0)
+    ) {
+      return { success: false, error: "Valor fixo inválido." };
+    }
+    update.fixed_price = changes.fixedPrice;
+  }
 
   const { error } = await supabase.from("units").update(update).eq("id", id);
   if (error) {

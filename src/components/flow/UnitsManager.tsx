@@ -16,7 +16,21 @@ import {
 } from "@/components/ui/dialog";
 import { createUnit, updateUnit } from "@/lib/actions/manage-units";
 
-type Unit = { id: string; name: string; code: string | null; active: boolean };
+type Unit = {
+  id: string;
+  name: string;
+  code: string | null;
+  active: boolean;
+  fixed_price: number | string | null;
+};
+
+function formatBRL(value: number | string | null) {
+  if (value == null) return null;
+  return Number(value).toLocaleString("pt-BR", {
+    style: "currency",
+    currency: "BRL",
+  });
+}
 
 export default function UnitsManager({
   initialUnits,
@@ -30,6 +44,7 @@ export default function UnitsManager({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingName, setEditingName] = useState("");
   const [editingCode, setEditingCode] = useState("");
+  const [editingPrice, setEditingPrice] = useState("");
   const [editError, setEditError] = useState<string | null>(null);
 
   function applyLocal(id: string, changes: Partial<Unit>) {
@@ -69,6 +84,11 @@ export default function UnitsManager({
     setEditingId(unit.id);
     setEditingName(unit.name);
     setEditingCode(unit.code ?? "");
+    setEditingPrice(
+      unit.fixed_price == null
+        ? ""
+        : String(unit.fixed_price).replace(".", ",")
+    );
     setEditError(null);
   }
 
@@ -79,13 +99,23 @@ export default function UnitsManager({
       setEditError("Preencha nome e código.");
       return;
     }
+    const rawPrice = editingPrice.trim().replace(",", ".");
+    const fixedPrice = rawPrice === "" ? null : Number(rawPrice);
+    if (fixedPrice !== null && (!Number.isFinite(fixedPrice) || fixedPrice < 0)) {
+      setEditError("Valor fixo inválido.");
+      return;
+    }
     const previous = units.find((u) => u.id === id);
-    applyLocal(id, { name, code: code.toUpperCase() });
-    const result = await updateUnit(id, { name, code });
+    applyLocal(id, { name, code: code.toUpperCase(), fixed_price: fixedPrice });
+    const result = await updateUnit(id, { name, code, fixedPrice });
     if (!result.success) {
       setEditError(result.error);
       if (previous)
-        applyLocal(id, { name: previous.name, code: previous.code });
+        applyLocal(id, {
+          name: previous.name,
+          code: previous.code,
+          fixed_price: previous.fixed_price,
+        });
       return;
     }
     toast.success("Unidade atualizada.");
@@ -124,6 +154,19 @@ export default function UnitsManager({
                   placeholder="Ex: LIM"
                 />
               </div>
+              <div className="space-y-2">
+                <Label htmlFor="fixedPrice">Valor fixo (R$)</Label>
+                <Input
+                  id="fixedPrice"
+                  name="fixedPrice"
+                  inputMode="decimal"
+                  placeholder="Opcional. Ex: 140,00"
+                />
+                <p className="text-xs text-muted-foreground">
+                  Se preencher, todo serviço dessa unidade usa este valor.
+                  Vazio = vale o preço do tipo de serviço.
+                </p>
+              </div>
               {createError && (
                 <p className="text-sm text-destructive" role="alert">
                   {createError}
@@ -145,6 +188,7 @@ export default function UnitsManager({
             <tr className="border-b text-left text-muted-foreground">
               <th className="p-3">Nome</th>
               <th className="p-3">Código</th>
+              <th className="p-3">Valor fixo (R$)</th>
               <th className="p-3">Status</th>
               <th className="p-3"></th>
             </tr>
@@ -167,6 +211,15 @@ export default function UnitsManager({
                         onChange={(e) => setEditingCode(e.target.value)}
                         className="h-8 w-24 uppercase"
                         maxLength={6}
+                      />
+                    </td>
+                    <td className="p-3">
+                      <Input
+                        value={editingPrice}
+                        onChange={(e) => setEditingPrice(e.target.value)}
+                        className="h-8 w-28"
+                        inputMode="decimal"
+                        placeholder="Sem valor fixo"
                       />
                     </td>
                     <td className="p-3" colSpan={2}>
@@ -200,6 +253,13 @@ export default function UnitsManager({
                       ) : (
                         <span className="text-xs text-destructive">
                           sem código
+                        </span>
+                      )}
+                    </td>
+                    <td className="p-3">
+                      {formatBRL(u.fixed_price) ?? (
+                        <span className="text-xs text-muted-foreground">
+                          preço do tipo
                         </span>
                       )}
                     </td>

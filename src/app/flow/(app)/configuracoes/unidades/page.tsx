@@ -22,7 +22,7 @@ export default async function UnidadesPage() {
 
   const { data: units } = await supabase
     .from("units")
-    .select("id, name, code, active")
+    .select("id, name, code, active, fixed_price")
     .order("active", { ascending: false })
     .order("name");
 
@@ -32,7 +32,8 @@ export default async function UnidadesPage() {
         <h2 className="text-lg font-semibold">Unidades</h2>
         <p className="text-sm text-muted-foreground">
           Cada unidade tem um código curto usado no número de protocolo dos
-          serviços (ex: MTZ-0001).
+          serviços (ex: MTZ-0001). O valor fixo, quando preenchido, substitui
+          o preço do tipo de serviço nos serviços da unidade.
         </p>
       </div>
       <UnitsManager initialUnits={units ?? []} />
