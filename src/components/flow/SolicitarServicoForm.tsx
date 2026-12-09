@@ -52,6 +52,10 @@ type Seller = { id: string; name: string; unitIds: string[] };
 const NO_SELLER = "__nenhum__";
 
 type Unit = { id: string; name: string };
+type Requester = { id: string; name: string };
+
+// Valor do select quando o próprio admin é o solicitante.
+const SELF_REQUESTER = "__eu__";
 
 type SolicitarServicoFormProps = {
   serviceTypes: ServiceType[];
@@ -62,6 +66,8 @@ type SolicitarServicoFormProps = {
   defaultUnitId?: string;
   // Vendedores ativos; o escolhido recebe o e-mail de conclusão.
   sellers: Seller[];
+  // Só para o admin: pessoas que podem ser escolhidas como solicitante.
+  requesters?: Requester[];
   currentUserId?: string;
 };
 
@@ -72,6 +78,7 @@ export default function SolicitarServicoForm({
   units,
   defaultUnitId,
   sellers,
+  requesters = [],
   currentUserId,
 }: SolicitarServicoFormProps) {
   const router = useRouter();
@@ -90,6 +97,7 @@ export default function SolicitarServicoForm({
         ? defaultUnitId ?? ""
         : "";
   const [unitId, setUnitId] = useState(initialUnitId);
+  const [requesterId, setRequesterId] = useState(SELF_REQUESTER);
   // Se quem está solicitando é vendedor, já vem selecionado.
   const [sellerId, setSellerId] = useState(
     sellers.some((s) => s.id === currentUserId) ? currentUserId! : NO_SELLER
@@ -293,6 +301,32 @@ export default function SolicitarServicoForm({
               </div>
             )}
           </div>
+
+          {isAdmin && requesters.length > 0 && (
+            <div className="space-y-2">
+              <Label htmlFor="requesterId">Solicitante</Label>
+              <Select
+                name="requesterId"
+                value={requesterId}
+                onValueChange={setRequesterId}
+              >
+                <SelectTrigger id="requesterId" className="w-full">
+                  <SelectValue placeholder="Selecione..." />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={SELF_REQUESTER}>Eu mesmo</SelectItem>
+                  {requesters.map((r) => (
+                    <SelectItem key={r.id} value={r.id}>
+                      {r.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-muted-foreground">
+                Quem pediu o serviço recebe o e-mail quando ele for finalizado.
+              </p>
+            </div>
+          )}
 
           <div className="space-y-2">
             <Label htmlFor="serviceTypeId">Tipo de Serviço *</Label>

@@ -233,7 +233,9 @@ export default async function ServiceDetailPage({
           <div>
             <p className="text-xs text-muted-foreground">Solicitante</p>
             <p className="font-medium">
-              {(serviceRequest as any).profiles?.name ?? "—"}
+              {(serviceRequest as any).requester?.name ??
+                (serviceRequest as any).profiles?.name ??
+                "—"}
             </p>
           </div>
           {(serviceRequest as any).seller?.name && (

@@ -128,6 +128,39 @@ export async function createServiceRequest(
     }
   }
 
+  // Solicitante escolhido pelo admin (quem recebe o e-mail de conclusão).
+  // Só vale para admin; precisa ser um usuário ativo com e-mail.
+  const rawRequesterId = String(formData.get("requesterId") ?? "");
+  let requester: { id: string; name: string } | null = null;
+  if (
+    profile.role === "admin" &&
+    rawRequesterId &&
+    rawRequesterId !== "__eu__" &&
+    rawRequesterId !== profile.id
+  ) {
+    try {
+      const { data: requesterProfile } = await createAdminClient()
+        .from("profiles")
+        .select("id, name, email, active")
+        .eq("id", rawRequesterId)
+        .single();
+      if (
+        !requesterProfile ||
+        !requesterProfile.active ||
+        !requesterProfile.email
+      ) {
+        return { success: false, error: "Solicitante inválido." };
+      }
+      requester = { id: requesterProfile.id, name: requesterProfile.name };
+    } catch (e: any) {
+      console.error("createServiceRequest requester error:", e?.message);
+      return {
+        success: false,
+        error: "Não foi possível conferir o solicitante. Tente novamente.",
+      };
+    }
+  }
+
   // Confirmação manual do usuário (não verifica os arquivos anexados).
   // Documento não marcado não impede a solicitação: o serviço nasce com
   // pendência de documento e o que falta fica registrado no motivo.
@@ -197,6 +230,7 @@ export async function createServiceRequest(
       notes: notes || null,
       is_urgent: isUrgent,
       seller_id: seller?.id ?? null,
+      requester_id: requester?.id ?? null,
     })
     .select("id")
     .single();
@@ -216,6 +250,7 @@ export async function createServiceRequest(
     description: [
       `Protocolo ${protocol}`,
       isUrgent ? "Marcado como urgente" : null,
+      requester ? `Solicitante: ${requester.name}` : null,
       seller ? `Vendedor: ${seller.name}` : null,
       checklist.length > 0 && missingItems.length === 0
         ? `Checklist de documentos confirmado (${checklist.length} itens)`

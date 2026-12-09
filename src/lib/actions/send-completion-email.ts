@@ -44,6 +44,7 @@ export async function sendCompletionEmail(
     .from("service_requests")
     .select(
       `id, plate, protocol, status, finished_at, created_by, seller_id,
+       requester_id,
        service_types ( name ),
        profiles!service_requests_created_by_fkey ( name, email )`
     )
@@ -59,10 +60,28 @@ export async function sendCompletionEmail(
     return { success: false, error: "O serviço ainda não foi finalizado." };
   }
 
-  const requester = (serviceRequest as any).profiles as {
+  let requester = (serviceRequest as any).profiles as {
     name: string;
     email: string;
   } | null;
+
+  // Quando o admin abriu a ordem em nome de outra pessoa, o aviso vai
+  // para ela. O perfil é lido pelo cliente admin porque quem anexa a
+  // conclusão pode não ter acesso aos perfis dos outros.
+  const requesterId = (serviceRequest as any).requester_id as string | null;
+  if (requesterId) {
+    try {
+      const { data: chosen } = await createAdminClient()
+        .from("profiles")
+        .select("name, email")
+        .eq("id", requesterId)
+        .single();
+      if (chosen?.email) requester = chosen;
+    } catch (e: any) {
+      // Sem o solicitante escolhido, vale quem criou o serviço.
+      console.error("sendCompletionEmail requester error:", e?.message);
+    }
+  }
   if (!requester?.email) {
     return { success: false, error: "O solicitante não tem e-mail cadastrado." };
   }
