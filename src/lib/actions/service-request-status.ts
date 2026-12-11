@@ -7,6 +7,7 @@ import {
   type ServiceStatus as Status,
 } from "@/lib/constants/service-status";
 import { VENDEDOR_READ_ONLY_ERROR } from "@/lib/constants/roles";
+import { notifyServiceStopped } from "@/lib/email/notify-stopped";
 
 export type ChangeStatusResult =
   | { success: true; duplicateConfirmNeeded?: boolean; plate?: string }
@@ -196,6 +197,21 @@ export async function changeServiceStatus(
           ? `Documento pendente: ${reason}`
           : null,
   });
+
+  // Parou: avisa o solicitante por e-mail com o motivo. Falha no envio
+  // não desfaz a parada; fica registrada no histórico.
+  if (newStatus === "PARADO" && reason) {
+    const notice = await notifyServiceStopped({
+      serviceRequestId,
+      reason,
+    });
+    await supabase.from("service_history").insert({
+      service_request_id: serviceRequestId,
+      user_id: profile.id,
+      action: notice.success ? "EMAIL_ENVIADO" : "EMAIL_FALHOU",
+      description: notice.description,
+    });
+  }
 
   revalidatePath(`/flow/servicos/${serviceRequestId}`);
   revalidatePath("/flow/servicos");
